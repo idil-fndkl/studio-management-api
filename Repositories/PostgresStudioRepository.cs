@@ -60,12 +60,14 @@ public class PostgresStudioRepository(NpgsqlDataSource dataSource) : IStudioRepo
         row => row.GetInt32(0), ("id", lessonTypeId)).Single();
 
     // Ders programı
-    public IReadOnlyList<Session> GetSessions(DateOnly? date = null, int? roomId = null)
+    public IReadOnlyList<Session> GetSessions(DateOnly? date = null, int? roomId = null, DateOnly? from = null, DateOnly? to = null)
     {
         var sql = "SELECT id, session_date, start_time, lesson_type_id, room_id, trainer_id FROM studio.sessions WHERE true";
         var parameters = new List<(string, object)>();
         if (date.HasValue) { sql += " AND session_date = @date"; parameters.Add(("date", date.Value)); }
         if (roomId.HasValue) { sql += " AND room_id = @room"; parameters.Add(("room", roomId.Value)); }
+        if (from.HasValue) { sql += " AND session_date >= @from"; parameters.Add(("from", from.Value)); }
+        if (to.HasValue) { sql += " AND session_date <= @to"; parameters.Add(("to", to.Value)); }
         return Query(sql + " ORDER BY session_date, start_time, id", ReadSession, parameters.ToArray());
     }
     public Session? GetSession(int id) => Query("""

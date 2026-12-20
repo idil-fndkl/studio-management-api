@@ -92,12 +92,12 @@ public class MockStudioRepository : IStudioRepository
     }
 
     // Ders programı
-    public IReadOnlyList<Session> GetSessions(DateOnly? date = null, int? roomId = null)
+    public IReadOnlyList<Session> GetSessions(DateOnly? date = null, int? roomId = null, DateOnly? from = null, DateOnly? to = null)
     {
         lock (gate) return sessions.Select(x => dailyDemoDates
             ? x with { Date = clock.Today.AddDays(x.Date.DayNumber - seedDate.DayNumber) } : x)
             .Where(x => (!date.HasValue || x.Date == date) &&
-            (!roomId.HasValue || x.RoomId == roomId)).OrderBy(x => x.Date).ThenBy(x => x.Time).ThenBy(x => x.Id).ToArray();
+            (!roomId.HasValue || x.RoomId == roomId) && (!from.HasValue || x.Date >= from) && (!to.HasValue || x.Date <= to)).OrderBy(x => x.Date).ThenBy(x => x.Time).ThenBy(x => x.Id).ToArray();
     }
     public Session? GetSession(int id) { lock (gate) return sessions.Find(x => x.Id == id); }
     public Session AddSession(Session session)

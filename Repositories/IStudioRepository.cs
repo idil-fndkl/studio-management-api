@@ -26,7 +26,8 @@ public interface IStudioRepository
     int CountLessonTypeEnrollments(int lessonTypeId);
 
     // Ders programı
-    IReadOnlyList<Session> GetSessions(DateOnly? date = null, int? roomId = null);
+    // from/to: haftalık takvim gibi tarih aralığı sorguları için (ikisi de dahil).
+    IReadOnlyList<Session> GetSessions(DateOnly? date = null, int? roomId = null, DateOnly? from = null, DateOnly? to = null);
     Session? GetSession(int id);
     Session AddSession(Session session);
     void UpdateSession(Session session);
