@@ -24,13 +24,39 @@ public class PostgresStudioRepository(NpgsqlDataSource dataSource) : IStudioRepo
     // Salon, eğitmen ve ders türü
     public IReadOnlyList<Room> GetRooms() => Query("SELECT id, name FROM studio.rooms ORDER BY id",
         row => new Room(row.GetInt32(0), row.GetString(1)));
+    public Room AddRoom(string name) => Query("INSERT INTO studio.rooms (name) VALUES (@name) RETURNING id, name",
+        row => new Room(row.GetInt32(0), row.GetString(1)), ("name", name)).Single();
+    public void UpdateRoom(Room room) => Update("UPDATE studio.rooms SET name = @name WHERE id = @id",
+        ("name", room.Name), ("id", room.Id));
+    public void DeleteRoom(int id) => Update("DELETE FROM studio.rooms WHERE id = @id", ("id", id));
+
     public IReadOnlyList<Trainer> GetTrainers() => Query("SELECT id, name, hourly_fee FROM studio.trainers ORDER BY id", ReadTrainer);
     public Trainer? GetTrainer(int id) => Query("SELECT id, name, hourly_fee FROM studio.trainers WHERE id = @id",
         ReadTrainer, ("id", id)).SingleOrDefault();
-    public void UpdateTrainer(Trainer trainer) => Update("UPDATE studio.trainers SET hourly_fee = @fee WHERE id = @id",
-        ("fee", trainer.HourlyFee), ("id", trainer.Id));
+    public Trainer AddTrainer(string name, decimal hourlyFee) => Query("""
+        INSERT INTO studio.trainers (name, hourly_fee) VALUES (@name, @fee) RETURNING id, name, hourly_fee
+        """, ReadTrainer, ("name", name), ("fee", hourlyFee)).Single();
+    public void UpdateTrainer(Trainer trainer) => Update("UPDATE studio.trainers SET name = @name, hourly_fee = @fee WHERE id = @id",
+        ("name", trainer.Name), ("fee", trainer.HourlyFee), ("id", trainer.Id));
+    public void DeleteTrainer(int id) => Update("DELETE FROM studio.trainers WHERE id = @id", ("id", id));
     public IReadOnlyList<LessonType> GetLessonTypes() => Query("SELECT id, name FROM studio.lesson_types ORDER BY id",
         row => new LessonType(row.GetInt32(0), row.GetString(1)));
+    public LessonType AddLessonType(string name) => Query("INSERT INTO studio.lesson_types (name) VALUES (@name) RETURNING id, name",
+        row => new LessonType(row.GetInt32(0), row.GetString(1)), ("name", name)).Single();
+    public void UpdateLessonType(LessonType lessonType) => Update("UPDATE studio.lesson_types SET name = @name WHERE id = @id",
+        ("name", lessonType.Name), ("id", lessonType.Id));
+    public void DeleteLessonType(int id) => Update("DELETE FROM studio.lesson_types WHERE id = @id", ("id", id));
+
+    // Bağlı kayıt sayıları veritabanında COUNT ile hesaplanır; satırlar belleğe çekilmez.
+    public int CountSessions(int? roomId = null, int? trainerId = null, int? lessonTypeId = null) => Query("""
+        SELECT count(*)::int FROM studio.sessions
+        WHERE (@room::int IS NULL OR room_id = @room) AND (@trainer::int IS NULL OR trainer_id = @trainer)
+          AND (@lesson::int IS NULL OR lesson_type_id = @lesson)
+        """, row => row.GetInt32(0), ("room", (object?)roomId ?? DBNull.Value), ("trainer", (object?)trainerId ?? DBNull.Value),
+        ("lesson", (object?)lessonTypeId ?? DBNull.Value)).Single();
+    public int CountLessonTypeEnrollments(int lessonTypeId) => Query(
+        "SELECT count(*)::int FROM studio.enrollments WHERE lesson_type_id = @id",
+        row => row.GetInt32(0), ("id", lessonTypeId)).Single();
 
     // Ders programı
     public IReadOnlyList<Session> GetSessions(DateOnly? date = null, int? roomId = null)

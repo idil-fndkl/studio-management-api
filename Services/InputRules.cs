@@ -5,6 +5,15 @@ namespace StudioManagement.Services;
 // Farklı servislerin aynı para doğrulama kurallarını kullanmasını sağlar.
 public static class InputRules
 {
+    // Salon, eğitmen ve ders türü adları için ortak kural: boşluklar kırpılır, 2-100 karakter.
+    public static string Name(string? value, string field)
+    {
+        var trimmed = value?.Trim() ?? "";
+        if (trimmed.Length < 2 || trimmed.Length > 100)
+            throw new ValidationException($"{field} boş olamaz; 2-100 karakter olmalıdır.");
+        return trimmed;
+    }
+
     public static decimal Money(decimal? value, string field)
     {
         // Geçersiz tutar yuvarlanıp kaydedilmez; iki basamağı aşarsa istek reddedilir.

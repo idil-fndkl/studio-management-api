@@ -18,6 +18,9 @@ public class MockStudioRepository : IStudioRepository
     private readonly List<Session> sessions;
     private readonly List<MembershipDue> dues;
     private int nextSessionId = 5;
+    private int nextRoomId = 4;
+    private int nextTrainerId = 5;
+    private int nextLessonTypeId = 4;
     private int nextMemberId = 13;
     private readonly StudioClock clock;
     private readonly bool dailyDemoDates;
@@ -42,13 +45,43 @@ public class MockStudioRepository : IStudioRepository
     // Kopya listeler ve değiştirilemez record'lar, verinin dışarıdan değiştirilmesini önler.
 
     // Salon, eğitmen ve ders türü
-    public IReadOnlyList<Room> GetRooms() => rooms.ToArray();
-    public IReadOnlyList<LessonType> GetLessonTypes() => lessonTypes.ToArray();
+    public IReadOnlyList<Room> GetRooms() { lock (gate) return rooms.ToArray(); }
+    public Room AddRoom(string name) { lock (gate) { var room = new Room(nextRoomId++, name); rooms.Add(room); return room; } }
+    public void UpdateRoom(Room room) { lock (gate) rooms[IndexOf(rooms, x => x.Id == room.Id)] = room; }
+    public void DeleteRoom(int id) { lock (gate) rooms.RemoveAt(IndexOf(rooms, x => x.Id == id)); }
+
+    public IReadOnlyList<LessonType> GetLessonTypes() { lock (gate) return lessonTypes.ToArray(); }
+    public LessonType AddLessonType(string name)
+    {
+        lock (gate) { var lessonType = new LessonType(nextLessonTypeId++, name); lessonTypes.Add(lessonType); return lessonType; }
+    }
+    public void UpdateLessonType(LessonType lessonType) { lock (gate) lessonTypes[IndexOf(lessonTypes, x => x.Id == lessonType.Id)] = lessonType; }
+    public void DeleteLessonType(int id) { lock (gate) lessonTypes.RemoveAt(IndexOf(lessonTypes, x => x.Id == id)); }
+
     public IReadOnlyList<Trainer> GetTrainers() { lock (gate) return trainers.ToArray(); }
     public Trainer? GetTrainer(int id) { lock (gate) return trainers.Find(x => x.Id == id); }
+    public Trainer AddTrainer(string name, decimal hourlyFee)
+    {
+        lock (gate) { var trainer = new Trainer(nextTrainerId++, name, hourlyFee); trainers.Add(trainer); return trainer; }
+    }
     public void UpdateTrainer(Trainer trainer)
     {
-        lock (gate) trainers[trainers.FindIndex(x => x.Id == trainer.Id)] = trainer;
+        lock (gate) trainers[IndexOf(trainers, x => x.Id == trainer.Id)] = trainer;
+    }
+    public void DeleteTrainer(int id) { lock (gate) trainers.RemoveAt(IndexOf(trainers, x => x.Id == id)); }
+
+    public int CountSessions(int? roomId = null, int? trainerId = null, int? lessonTypeId = null)
+    {
+        lock (gate) return sessions.Count(x => (roomId is null || x.RoomId == roomId)
+            && (trainerId is null || x.TrainerId == trainerId) && (lessonTypeId is null || x.LessonTypeId == lessonTypeId));
+    }
+    public int CountLessonTypeEnrollments(int lessonTypeId) { lock (gate) return enrollments.Count(x => x.LessonTypeId == lessonTypeId); }
+
+    // Kayıt bulunamazsa Postgres'teki gibi 404'e dönüşecek hata fırlatılır.
+    private static int IndexOf<T>(List<T> list, Predicate<T> match)
+    {
+        var index = list.FindIndex(match);
+        return index >= 0 ? index : throw new KeyNotFoundException("Kayıt bulunamadı.");
     }
 
     // Ders programı
