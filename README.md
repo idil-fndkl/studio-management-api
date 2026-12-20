@@ -54,8 +54,9 @@ Kalıcı veri için aşağıdaki Supabase adımlarıyla **Postgres** modunda ça
 5. Postgres modunda başlatın:
    - Windows PowerShell: `$env:Storage__Provider = "Postgres"; dotnet run --launch-profile http`
    - Mac/Linux: `Storage__Provider=Postgres dotnet run --launch-profile http`
-   - Visual Studio: `Properties/launchSettings.json` içinde `http` profiline
-     `"Storage__Provider": "Postgres"` ortam değişkenini ekleyin.
+   - Visual Studio: üstteki profil listesinden **`supabase`** profilini seçip ▶ ile çalıştırın
+     (bu profil `Storage__Provider=Postgres` ayarlıdır).
+   - Terminal: `dotnet run --launch-profile supabase`
 
 **Kalıcılık kontrolü:** Swagger'da `POST /api/members/createMember` ile üye ekleyin. API'yi kapatıp açın.
 `GET /api/members/getMembers` sonucunda üye hâlâ görünmeli. Supabase **Table Editor → studio.members** tablosunda da görünür.
