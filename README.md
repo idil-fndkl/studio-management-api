@@ -30,6 +30,10 @@ dotnet run --no-build --launch-profile http
 - API: http://localhost:5050
 - Swagger: http://localhost:5050/swagger/index.html
 
+> **Visual Studio ipucu:** Swagger ve arayüzle deneme yaparken **Hata Ayıkla → Hata Ayıklama Olmadan Başlat (Ctrl+F5)**
+> kullanın. ▶ (F5) ile hata ayıklarken, API'nin bilerek döndürdüğü 400/404/409 yanıtlarında (ör. oturumu olan
+> salonu silmek) Visual Studio istisna satırında durur; **Devam Et** ile sürer. Bu bir hata değildir.
+
 Varsayılan **Memory** modunda veriler bellekte tutulur ve API yeniden başlayınca sıfırlanır.
 Kalıcı veri için aşağıdaki Supabase adımlarıyla **Postgres** modunda çalıştırın.
 
