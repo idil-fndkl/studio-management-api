@@ -170,6 +170,32 @@ public class PostgresStudioRepository(NpgsqlDataSource dataSource) : IStudioRepo
     public void DeleteDue(int memberId, string period) => Update(
         "DELETE FROM studio.membership_dues WHERE member_id = @id AND period = @period", ("id", memberId), ("period", period));
 
+    // Raporlar: SUM/COUNT veritabanında çalışır, kısmi indeksler (paid_at, period) kullanılır.
+    public CollectionTotal GetCollectedTotal(DateTimeOffset fromUtc, DateTimeOffset toUtc) => Query("""
+        SELECT coalesce(sum(amount), 0), count(*)::int FROM studio.membership_dues
+        WHERE is_paid AND paid_at >= @from AND paid_at < @to
+        """, row => new CollectionTotal(row.GetDecimal(0), row.GetInt32(1)),
+        ("from", fromUtc.UtcDateTime), ("to", toUtc.UtcDateTime)).Single();
+    public CollectionTotal GetPendingTotal(string? period) => Query("""
+        SELECT coalesce(sum(amount), 0), count(*)::int FROM studio.membership_dues
+        WHERE NOT is_paid AND (@period::text IS NULL OR period = @period)
+        """, row => new CollectionTotal(row.GetDecimal(0), row.GetInt32(1)),
+        ("period", (object?)period ?? DBNull.Value)).Single();
+    public IReadOnlyList<MonthlyCollection> GetMonthlyCollections(string fromPeriod, string toPeriod) => Query("""
+        WITH collected AS (
+            SELECT to_char(paid_at AT TIME ZONE 'Europe/Istanbul', 'YYYY-MM') AS period, sum(amount) AS total, count(*)::int AS cnt
+            FROM studio.membership_dues WHERE is_paid AND paid_at IS NOT NULL GROUP BY 1
+        ), pending AS (
+            SELECT period, sum(amount) AS total, count(*)::int AS cnt
+            FROM studio.membership_dues WHERE NOT is_paid GROUP BY period
+        )
+        SELECT coalesce(c.period, p.period) AS period, coalesce(c.total, 0), coalesce(c.cnt, 0), coalesce(p.total, 0), coalesce(p.cnt, 0)
+        FROM collected c FULL OUTER JOIN pending p ON p.period = c.period
+        WHERE coalesce(c.period, p.period) BETWEEN @from AND @to
+        ORDER BY 1
+        """, row => new MonthlyCollection(row.GetString(0), row.GetDecimal(1), row.GetInt32(2), row.GetDecimal(3), row.GetInt32(4)),
+        ("from", fromPeriod), ("to", toPeriod));
+
     private List<T> Query<T>(string sql, Func<NpgsqlDataReader, T> map, params (string Name, object Value)[] parameters)
     {
         using var command = CreateCommand(sql, parameters);

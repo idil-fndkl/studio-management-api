@@ -204,4 +204,40 @@ public class MockStudioRepository : IStudioRepository
     {
         lock (gate) dues.RemoveAt(IndexOf(dues, x => x.MemberId == memberId && x.Period == period));
     }
+
+    // Raporlar (bellek modunda LINQ ile; Postgres'te aynı hesap SQL ile yapılır)
+    public CollectionTotal GetCollectedTotal(DateTimeOffset fromUtc, DateTimeOffset toUtc)
+    {
+        lock (gate)
+        {
+            var paid = dues.Where(x => x.IsPaid && x.PaidAt >= fromUtc && x.PaidAt < toUtc).ToArray();
+            return new CollectionTotal(paid.Sum(x => x.Amount), paid.Length);
+        }
+    }
+    public CollectionTotal GetPendingTotal(string? period)
+    {
+        lock (gate)
+        {
+            var pending = dues.Where(x => !x.IsPaid && (period is null || x.Period == period)).ToArray();
+            return new CollectionTotal(pending.Sum(x => x.Amount), pending.Length);
+        }
+    }
+    public IReadOnlyList<MonthlyCollection> GetMonthlyCollections(string fromPeriod, string toPeriod)
+    {
+        lock (gate)
+        {
+            string LocalPeriod(DateTimeOffset at) =>
+                TimeZoneInfo.ConvertTime(at, clock.TimeZone).ToString("yyyy-MM", CultureInfo.InvariantCulture);
+            var collected = dues.Where(x => x.IsPaid && x.PaidAt is not null)
+                .GroupBy(x => LocalPeriod(x.PaidAt!.Value)).ToDictionary(g => g.Key, g => (Sum: g.Sum(x => x.Amount), Count: g.Count()));
+            var pending = dues.Where(x => !x.IsPaid)
+                .GroupBy(x => x.Period).ToDictionary(g => g.Key, g => (Sum: g.Sum(x => x.Amount), Count: g.Count()));
+            return collected.Keys.Union(pending.Keys)
+                .Where(p => string.CompareOrdinal(p, fromPeriod) >= 0 && string.CompareOrdinal(p, toPeriod) <= 0)
+                .OrderBy(p => p)
+                .Select(p => new MonthlyCollection(p, collected.GetValueOrDefault(p).Sum, collected.GetValueOrDefault(p).Count,
+                    pending.GetValueOrDefault(p).Sum, pending.GetValueOrDefault(p).Count))
+                .ToArray();
+        }
+    }
 }

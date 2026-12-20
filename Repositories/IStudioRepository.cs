@@ -56,4 +56,11 @@ public interface IStudioRepository
     void SaveDue(MembershipDue due);
     IReadOnlyList<MembershipDue> GetDues(int? memberId = null, bool? isPaid = null);
     void DeleteDue(int memberId, string period);
+
+    // Raporlar: toplamlar veritabanında hesaplanır.
+    // fromUtc dahil, toUtc hariç aralıkta ödenmiş aidatların toplamı.
+    CollectionTotal GetCollectedTotal(DateTimeOffset fromUtc, DateTimeOffset toUtc);
+    // period null ise tüm bekleyen aidatlar.
+    CollectionTotal GetPendingTotal(string? period);
+    IReadOnlyList<MonthlyCollection> GetMonthlyCollections(string fromPeriod, string toPeriod);
 }
