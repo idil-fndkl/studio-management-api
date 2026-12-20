@@ -103,6 +103,17 @@ public class MockStudioRepository : IStudioRepository
         }
     }
 
+    public void DeleteMember(int id)
+    {
+        lock (gate)
+        {
+            // Aynı adlı başka üye olsa bile yalnızca bu kimliğe ait kayıtlar silinir.
+            if (members.RemoveAll(x => x.Id == id) == 0) throw new KeyNotFoundException("Üye bulunamadı.");
+            enrollments.RemoveAll(x => x.MemberId == id);
+            dues.RemoveAll(x => x.MemberId == id);
+        }
+    }
+
     // Üye ders kayıtları
     public IReadOnlyList<Enrollment> GetEnrollments(int memberId)
     {

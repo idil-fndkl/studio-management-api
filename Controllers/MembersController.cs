@@ -38,6 +38,14 @@ public class MembersController(
         return Ok(members.Update(id, request));
     }
 
+    [HttpDelete("deleteMember/{id:int}")]
+    public IActionResult Delete(int id)
+    {
+        // Silme başarılıysa gövdesiz 204 No Content döner; üye yoksa servis 404 üretir.
+        members.DeleteMember(id);
+        return NoContent();
+    }
+
     [HttpGet("getMemberLessons/{id:int}")]
     public ActionResult<MemberLessonsDto> GetLessons(int id)
     {

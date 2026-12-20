@@ -70,6 +70,18 @@ public class PostgresStudioRepository(NpgsqlDataSource dataSource) : IStudioRepo
     public void UpdateMonthlyFee(int id, decimal amount) => Update("UPDATE studio.members SET monthly_fee = @amount WHERE id = @id",
         ("amount", amount), ("id", id));
 
+    public void DeleteMember(int id)
+    {
+        // Üyeye bağlı kayıtlar önce silinir; hepsi tek transaction'da olduğu için yarım silme kalmaz.
+        using var connection = dataSource.OpenConnection();
+        using var transaction = connection.BeginTransaction();
+        Execute(connection, transaction, "DELETE FROM studio.enrollments WHERE member_id = @id", ("id", id));
+        Execute(connection, transaction, "DELETE FROM studio.membership_dues WHERE member_id = @id", ("id", id));
+        if (Execute(connection, transaction, "DELETE FROM studio.members WHERE id = @id", ("id", id)) == 0)
+            throw new KeyNotFoundException("Üye bulunamadı.");
+        transaction.Commit();
+    }
+
     // Üye ders kayıtları
     public IReadOnlyList<Enrollment> GetEnrollments(int memberId) => Query("""
         SELECT member_id, lesson_type_id FROM studio.enrollments WHERE member_id = @id ORDER BY lesson_type_id
@@ -119,6 +131,14 @@ public class PostgresStudioRepository(NpgsqlDataSource dataSource) : IStudioRepo
     {
         using var command = CreateCommand(sql, parameters);
         if (command.ExecuteNonQuery() == 0) throw new KeyNotFoundException("Kayıt bulunamadı.");
+    }
+    // Transaction içindeki komutlar için: etkilenen satır sayısını döndürür.
+    private static int Execute(NpgsqlConnection connection, NpgsqlTransaction transaction, string sql,
+        params (string Name, object Value)[] parameters)
+    {
+        using var command = new NpgsqlCommand(sql, connection, transaction);
+        foreach (var parameter in parameters) command.Parameters.AddWithValue(parameter.Name, parameter.Value);
+        return command.ExecuteNonQuery();
     }
     private NpgsqlCommand CreateCommand(string sql, (string Name, object Value)[] parameters)
     {
