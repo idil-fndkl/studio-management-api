@@ -17,6 +17,7 @@ public class PostgresStudioRepository(NpgsqlDataSource dataSource) : IStudioRepo
             SELECT id, name, monthly_fee FROM studio.members LIMIT 0;
             SELECT member_id, lesson_type_id FROM studio.enrollments LIMIT 0;
             SELECT member_id, period, amount, is_paid FROM studio.membership_dues LIMIT 0;
+            SELECT session_id, member_id FROM studio.session_registrations LIMIT 0;
             """);
         command.ExecuteNonQuery();
     }
@@ -83,6 +84,22 @@ public class PostgresStudioRepository(NpgsqlDataSource dataSource) : IStudioRepo
         """, ("date", session.Date), ("time", session.Time), ("lesson", session.LessonTypeId),
         ("room", session.RoomId), ("trainer", session.TrainerId), ("id", session.Id));
 
+    public void DeleteSession(int id) => Update("DELETE FROM studio.sessions WHERE id = @id", ("id", id));
+
+    // Üye–oturum kayıtları
+    public IReadOnlyList<SessionRegistration> GetSessionRegistrations(int? sessionId = null, int? memberId = null) => Query("""
+        SELECT session_id, member_id FROM studio.session_registrations
+        WHERE (@session::int IS NULL OR session_id = @session) AND (@member::int IS NULL OR member_id = @member)
+        ORDER BY session_id, member_id
+        """, row => new SessionRegistration(row.GetInt32(0), row.GetInt32(1)),
+        ("session", (object?)sessionId ?? DBNull.Value), ("member", (object?)memberId ?? DBNull.Value));
+    public void AddSessionRegistration(SessionRegistration registration) => Update(
+        "INSERT INTO studio.session_registrations (session_id, member_id) VALUES (@session, @member)",
+        ("session", registration.SessionId), ("member", registration.MemberId));
+    public void RemoveSessionRegistration(int sessionId, int memberId) => Update(
+        "DELETE FROM studio.session_registrations WHERE session_id = @session AND member_id = @member",
+        ("session", sessionId), ("member", memberId));
+
     // Üye ve aylık aidat tutarı
     public IReadOnlyList<Member> GetMembers() => Query("SELECT id, name, monthly_fee FROM studio.members ORDER BY id", ReadMember);
     public Member? GetMember(int id) => Query("SELECT id, name, monthly_fee FROM studio.members WHERE id = @id",
@@ -102,6 +119,7 @@ public class PostgresStudioRepository(NpgsqlDataSource dataSource) : IStudioRepo
         using var connection = dataSource.OpenConnection();
         using var transaction = connection.BeginTransaction();
         Execute(connection, transaction, "DELETE FROM studio.enrollments WHERE member_id = @id", ("id", id));
+        Execute(connection, transaction, "DELETE FROM studio.session_registrations WHERE member_id = @id", ("id", id));
         Execute(connection, transaction, "DELETE FROM studio.membership_dues WHERE member_id = @id", ("id", id));
         if (Execute(connection, transaction, "DELETE FROM studio.members WHERE id = @id", ("id", id)) == 0)
             throw new KeyNotFoundException("Üye bulunamadı.");

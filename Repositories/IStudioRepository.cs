@@ -30,6 +30,13 @@ public interface IStudioRepository
     Session? GetSession(int id);
     Session AddSession(Session session);
     void UpdateSession(Session session);
+    void DeleteSession(int id);
+
+    // Üye–oturum kayıtları (belirli bir derse katılım)
+    IReadOnlyList<SessionRegistration> GetSessionRegistrations(int? sessionId = null, int? memberId = null);
+    void AddSessionRegistration(SessionRegistration registration);
+    // Yalnızca bu üye–oturum eşleşmesini siler; üye ve oturum kayıtlarına dokunmaz.
+    void RemoveSessionRegistration(int sessionId, int memberId);
 
     // Üye ve aylık aidat tutarı
     IReadOnlyList<Member> GetMembers();
@@ -37,7 +44,7 @@ public interface IStudioRepository
     Member AddMember(string name);
     void UpdateMemberName(int id, string name);
     void UpdateMonthlyFee(int id, decimal amount);
-    // Üyeyi ve yalnızca bu üyeye ait kayıtları (ders seçimleri, aidatlar) tek işlemde siler.
+    // Üyeyi ve yalnızca bu üyeye ait kayıtları (ders seçimleri, oturum kayıtları, aidatlar) tek işlemde siler.
     void DeleteMember(int id);
 
     // Üye ders kayıtları

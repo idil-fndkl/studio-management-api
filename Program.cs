@@ -78,6 +78,7 @@ builder.Services.AddScoped<TrainerService>();
 builder.Services.AddScoped<MemberService>();
 builder.Services.AddScoped<MemberLessonService>();
 builder.Services.AddScoped<MembershipFeeService>();
+builder.Services.AddScoped<SessionRegistrationService>();
 
 var origins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
 builder.Services.AddCors(options => options.AddPolicy("React", policy =>

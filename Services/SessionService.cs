@@ -43,6 +43,17 @@ public class SessionService(IStudioRepository repository, StudioClock clock)
         return ToDto(session);
     }
 
+    // Oturuma kayıtlı üye varsa yanlışlıkla silinmesin diye 409 Conflict döner.
+    public void Delete(int id)
+    {
+        if (repository.GetSession(id) is null) throw new KeyNotFoundException("Oturum bulunamadı.");
+        var registered = repository.GetSessionRegistrations(sessionId: id).Count;
+        if (registered > 0)
+            throw new ConflictException($"Bu oturumda {registered} kayıtlı üye var. " +
+                "Silmeden önce Katılımcılar bölümünden üye kayıtlarını kaldırın.");
+        repository.DeleteSession(id);
+    }
+
     private Session ValidateAndMap(int id, SessionRequest request)
     {
         if (request.Date is null || request.Date == DateOnly.MinValue)

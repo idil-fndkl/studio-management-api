@@ -10,7 +10,8 @@ namespace StudioManagement.Controllers;
 public class MembersController(
     MemberService members,
     MemberLessonService lessons,
-    MembershipFeeService fees) : ControllerBase
+    MembershipFeeService fees,
+    SessionRegistrationService registrations) : ControllerBase
 {
     [HttpGet("getMembers")]
     public ActionResult<IReadOnlyList<MemberDto>> GetMembers()
@@ -57,6 +58,9 @@ public class MembersController(
     {
         return Ok(lessons.UpdateLessons(id, request));
     }
+
+    [HttpGet("getMemberSessions/{id:int}")]
+    public ActionResult<IReadOnlyList<SessionDto>> GetSessions(int id) => Ok(registrations.GetMemberSessions(id));
 
     [HttpGet("getMemberMonthlyFee/{id:int}")]
     public ActionResult<MonthlyFeeDto> GetMonthlyFee(int id)

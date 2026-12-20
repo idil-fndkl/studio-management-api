@@ -17,6 +17,7 @@ public class MockStudioRepository : IStudioRepository
         .Select(id => new Enrollment(id, (id - 1) % 3 + 1)).ToList();
     private readonly List<Session> sessions;
     private readonly List<MembershipDue> dues;
+    private readonly List<SessionRegistration> registrations = [new(1, 1), new(1, 2), new(2, 3), new(3, 4)];
     private int nextSessionId = 5;
     private int nextRoomId = 4;
     private int nextTrainerId = 5;
@@ -106,6 +107,19 @@ public class MockStudioRepository : IStudioRepository
     {
         lock (gate) sessions[sessions.FindIndex(x => x.Id == session.Id)] = session;
     }
+    public void DeleteSession(int id) { lock (gate) sessions.RemoveAt(IndexOf(sessions, x => x.Id == id)); }
+
+    // Üye–oturum kayıtları
+    public IReadOnlyList<SessionRegistration> GetSessionRegistrations(int? sessionId = null, int? memberId = null)
+    {
+        lock (gate) return registrations.Where(x => (sessionId is null || x.SessionId == sessionId)
+            && (memberId is null || x.MemberId == memberId)).ToArray();
+    }
+    public void AddSessionRegistration(SessionRegistration registration) { lock (gate) registrations.Add(registration); }
+    public void RemoveSessionRegistration(int sessionId, int memberId)
+    {
+        lock (gate) registrations.RemoveAt(IndexOf(registrations, x => x.SessionId == sessionId && x.MemberId == memberId));
+    }
 
     // Üye ve aylık aidat tutarı
     public IReadOnlyList<Member> GetMembers() { lock (gate) return members.ToArray(); }
@@ -143,6 +157,7 @@ public class MockStudioRepository : IStudioRepository
             // Aynı adlı başka üye olsa bile yalnızca bu kimliğe ait kayıtlar silinir.
             if (members.RemoveAll(x => x.Id == id) == 0) throw new KeyNotFoundException("Üye bulunamadı.");
             enrollments.RemoveAll(x => x.MemberId == id);
+            registrations.RemoveAll(x => x.MemberId == id);
             dues.RemoveAll(x => x.MemberId == id);
         }
     }

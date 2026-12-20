@@ -37,3 +37,14 @@ public class SessionRequest
     [Range(1, int.MaxValue, ErrorMessage = "Geçerli bir eğitmen kimliği girin.")]
     public int TrainerId { get; set; }
 }
+
+// Oturuma kayıtlı üyeler: ekranda katılımcı listesi olarak gösterilir.
+public record SessionMembersDto(
+    int SessionId,
+    IReadOnlyList<MemberDto> Members);
+
+public class SessionMemberRequest
+{
+    [Range(1, int.MaxValue, ErrorMessage = "Geçerli bir üye kimliği girin.")]
+    public int MemberId { get; set; }
+}
