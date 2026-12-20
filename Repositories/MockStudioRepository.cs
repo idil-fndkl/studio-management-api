@@ -40,7 +40,13 @@ public class MockStudioRepository : IStudioRepository
             new(4, today.AddDays(-1), new TimeOnly(16, 0), 1, 1, 4)
         ];
         var period = today.ToString("yyyy-MM", CultureInfo.InvariantCulture);
-        dues = [new(1, period, 1800, true), new(2, period, 1800, false)];
+        var previous = today.AddMonths(-1).ToString("yyyy-MM", CultureInfo.InvariantCulture);
+        var now = clock.UtcNow;
+        // Rapor ekranında anlamlı sonuç görünsün diye ödenmiş ve bekleyen örnek aidatlar.
+        dues = [new(1, period, 1800, true, now), new(2, period, 1800, false)];
+        dues.AddRange(Enumerable.Range(3, 6).Select(id => new MembershipDue(id, previous, 1800, true, now.AddDays(-25 - id))));
+        dues.AddRange(Enumerable.Range(3, 3).Select(id => new MembershipDue(id, period, 1800, true, now.AddDays(3 - id))));
+        dues.AddRange(Enumerable.Range(6, 2).Select(id => new MembershipDue(id, period, 1800, false)));
     }
 
     // Kopya listeler ve değiştirilemez record'lar, verinin dışarıdan değiştirilmesini önler.
@@ -188,5 +194,14 @@ public class MockStudioRepository : IStudioRepository
             dues.RemoveAll(x => x.MemberId == due.MemberId && x.Period == due.Period);
             dues.Add(due);
         }
+    }
+    public IReadOnlyList<MembershipDue> GetDues(int? memberId = null, bool? isPaid = null)
+    {
+        lock (gate) return dues.Where(x => (memberId is null || x.MemberId == memberId) && (isPaid is null || x.IsPaid == isPaid))
+            .OrderByDescending(x => x.Period).ThenBy(x => x.MemberId).ToArray();
+    }
+    public void DeleteDue(int memberId, string period)
+    {
+        lock (gate) dues.RemoveAt(IndexOf(dues, x => x.MemberId == memberId && x.Period == period));
     }
 }

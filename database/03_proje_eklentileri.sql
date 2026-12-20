@@ -50,4 +50,36 @@ WHERE EXISTS (SELECT 1 FROM studio.sessions s WHERE s.id = v.session_id)
   AND EXISTS (SELECT 1 FROM studio.members m WHERE m.id = v.member_id)
 ON CONFLICT DO NOTHING;
 
+-- 4) Aidatlar: ödeme tarihi. Haftalık/aylık tahsilat raporu ödemenin alındığı ana göre hesaplanır.
+ALTER TABLE studio.membership_dues ADD COLUMN IF NOT EXISTS paid_at timestamptz;
+-- Daha önce ödendi olarak kaydedilmiş aidatlara tahmini ödeme tarihi verilir.
+UPDATE studio.membership_dues SET paid_at = CASE
+        WHEN period = to_char(now() AT TIME ZONE 'Europe/Istanbul', 'YYYY-MM') THEN now()
+        ELSE ((period || '-01')::date + time '12:00') AT TIME ZONE 'Europe/Istanbul' END
+    WHERE is_paid AND paid_at IS NULL;
+UPDATE studio.membership_dues SET paid_at = NULL WHERE NOT is_paid AND paid_at IS NOT NULL;
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'membership_dues_paid_at_check') THEN
+        -- Bekleyen aidatın ödeme tarihi olamaz.
+        ALTER TABLE studio.membership_dues ADD CONSTRAINT membership_dues_paid_at_check CHECK (is_paid OR paid_at IS NULL);
+    END IF;
+END $$;
+-- Rapor sorguları için: ödenmişlerde ödeme tarihine, bekleyenlerde döneme göre arama.
+CREATE INDEX IF NOT EXISTS membership_dues_paid_at_idx ON studio.membership_dues (paid_at) WHERE is_paid;
+CREATE INDEX IF NOT EXISTS membership_dues_pending_idx ON studio.membership_dues (period) WHERE NOT is_paid;
+
+-- Rapor ekranında anlamlı sonuç için örnek aidatlar (varsa dokunulmaz):
+-- üye 3-8 geçen ay ödemiş; bu ay 3-5 ödemiş, 6-7 bekliyor.
+INSERT INTO studio.membership_dues (member_id, period, amount, is_paid, paid_at)
+SELECT m.id, to_char((now() AT TIME ZONE 'Europe/Istanbul') - interval '1 month', 'YYYY-MM'), 1800, true,
+       now() - make_interval(days => 25 + m.id)
+FROM studio.members m WHERE m.id BETWEEN 3 AND 8
+ON CONFLICT DO NOTHING;
+INSERT INTO studio.membership_dues (member_id, period, amount, is_paid, paid_at)
+SELECT m.id, to_char(now() AT TIME ZONE 'Europe/Istanbul', 'YYYY-MM'), 1800, m.id <= 5,
+       CASE WHEN m.id <= 5 THEN now() - make_interval(days => m.id - 3) END
+FROM studio.members m WHERE m.id BETWEEN 3 AND 7
+ON CONFLICT DO NOTHING;
+
 COMMIT;

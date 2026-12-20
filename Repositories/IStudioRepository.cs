@@ -54,4 +54,6 @@ public interface IStudioRepository
     // Aylık ödeme kayıtları
     MembershipDue? GetDue(int memberId, string period);
     void SaveDue(MembershipDue due);
+    IReadOnlyList<MembershipDue> GetDues(int? memberId = null, bool? isPaid = null);
+    void DeleteDue(int memberId, string period);
 }

@@ -74,6 +74,16 @@ public class MembersController(
         return Ok(fees.UpdateMonthlyFee(id, request));
     }
 
+    [HttpGet("getMemberDues/{id:int}")]
+    public ActionResult<IReadOnlyList<MembershipDueDto>> GetDues(int id) => Ok(fees.GetDues(id));
+
+    [HttpDelete("deleteMemberDue/{id:int}/{period}")]
+    public IActionResult DeleteDue(int id, string period)
+    {
+        fees.DeleteDue(id, period);
+        return NoContent();
+    }
+
     [HttpGet("getMemberDue/{id:int}/{period}")]
     public ActionResult<MembershipDueDto> GetDue(int id, string period)
     {
