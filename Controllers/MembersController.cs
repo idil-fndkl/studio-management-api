@@ -40,10 +40,10 @@ public class MembersController(
     }
 
     [HttpDelete("deleteMember/{id:int}")]
-    public IActionResult Delete(int id)
+    public async Task<IActionResult> Delete(int id)
     {
         // Silme başarılıysa gövdesiz 204 No Content döner; üye yoksa servis 404 üretir.
-        members.DeleteMember(id);
+        await members.DeleteMemberAsync(id);
         return NoContent();
     }
 

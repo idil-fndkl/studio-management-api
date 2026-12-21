@@ -115,17 +115,18 @@ public class PostgresStudioRepository(NpgsqlDataSource dataSource) : IStudioRepo
     public void UpdateMonthlyFee(int id, decimal amount) => Update("UPDATE studio.members SET monthly_fee = @amount WHERE id = @id",
         ("amount", amount), ("id", id));
 
-    public void DeleteMember(int id)
+    public async Task DeleteMemberAsync(int id)
     {
         // Üyeye bağlı kayıtlar önce silinir; hepsi tek transaction'da olduğu için yarım silme kalmaz.
-        using var connection = dataSource.OpenConnection();
-        using var transaction = connection.BeginTransaction();
-        Execute(connection, transaction, "DELETE FROM studio.enrollments WHERE member_id = @id", ("id", id));
-        Execute(connection, transaction, "DELETE FROM studio.session_registrations WHERE member_id = @id", ("id", id));
-        Execute(connection, transaction, "DELETE FROM studio.membership_dues WHERE member_id = @id", ("id", id));
-        if (Execute(connection, transaction, "DELETE FROM studio.members WHERE id = @id", ("id", id)) == 0)
+        // Veritabanı beklenirken istek iş parçacığı serbest kalır (async/await).
+        await using var connection = await dataSource.OpenConnectionAsync();
+        await using var transaction = await connection.BeginTransactionAsync();
+        await ExecuteAsync(connection, transaction, "DELETE FROM studio.enrollments WHERE member_id = @id", ("id", id));
+        await ExecuteAsync(connection, transaction, "DELETE FROM studio.session_registrations WHERE member_id = @id", ("id", id));
+        await ExecuteAsync(connection, transaction, "DELETE FROM studio.membership_dues WHERE member_id = @id", ("id", id));
+        if (await ExecuteAsync(connection, transaction, "DELETE FROM studio.members WHERE id = @id", ("id", id)) == 0)
             throw new KeyNotFoundException("Üye bulunamadı.");
-        transaction.Commit();
+        await transaction.CommitAsync();
     }
 
     // Üye ders kayıtları
@@ -212,12 +213,12 @@ public class PostgresStudioRepository(NpgsqlDataSource dataSource) : IStudioRepo
         if (command.ExecuteNonQuery() == 0) throw new KeyNotFoundException("Kayıt bulunamadı.");
     }
     // Transaction içindeki komutlar için: etkilenen satır sayısını döndürür.
-    private static int Execute(NpgsqlConnection connection, NpgsqlTransaction transaction, string sql,
+    private static async Task<int> ExecuteAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, string sql,
         params (string Name, object Value)[] parameters)
     {
-        using var command = new NpgsqlCommand(sql, connection, transaction);
+        await using var command = new NpgsqlCommand(sql, connection, transaction);
         foreach (var parameter in parameters) command.Parameters.AddWithValue(parameter.Name, parameter.Value);
-        return command.ExecuteNonQuery();
+        return await command.ExecuteNonQueryAsync();
     }
     private NpgsqlCommand CreateCommand(string sql, (string Name, object Value)[] parameters)
     {

@@ -21,10 +21,10 @@ public class MemberService(IStudioRepository repository)
     }
 
     // Seçilen üyeyi kimliğiyle siler; aynı adlı diğer üyeler etkilenmez.
-    public void DeleteMember(int id)
+    public async Task DeleteMemberAsync(int id)
     {
         GetRequiredMember(id);
-        repository.DeleteMember(id);
+        await repository.DeleteMemberAsync(id);
     }
 
     internal Member GetRequiredMember(int id) => repository.GetMember(id) ?? throw new KeyNotFoundException("Üye bulunamadı.");

@@ -46,7 +46,7 @@ public interface IStudioRepository
     void UpdateMemberName(int id, string name);
     void UpdateMonthlyFee(int id, decimal amount);
     // Üyeyi ve yalnızca bu üyeye ait kayıtları (ders seçimleri, oturum kayıtları, aidatlar) tek işlemde siler.
-    void DeleteMember(int id);
+    Task DeleteMemberAsync(int id);
 
     // Üye ders kayıtları
     IReadOnlyList<Enrollment> GetEnrollments(int memberId);

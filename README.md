@@ -96,7 +96,7 @@ Git geçmişi hocanın commit'leriyle başlar. Sonraki commit'ler bu projede ekl
 ### Eklediklerim
 | Özellik | Uç nokta | Servis metodu |
 |---|---|---|
-| Üye silme | `DELETE /api/members/deleteMember/{id}` | `MemberService.DeleteMember` |
+| Üye silme | `DELETE /api/members/deleteMember/{id}` | `MemberService.DeleteMemberAsync` |
 | Salon CRUD | `GET getRoomById/{id}`, `POST createRoom`, `PUT updateRoom/{id}`, `DELETE deleteRoom/{id}` | `RoomService.Create/Update/Delete` |
 | Eğitmen CRUD | `GET getTrainerById/{id}`, `POST createTrainer`, `PUT updateTrainer/{id}`, `DELETE deleteTrainer/{id}` | `TrainerService.Create/Update/Delete` |
 | Ders türü CRUD | `GET getLessonTypeById/{id}`, `POST createLessonType`, `PUT updateLessonType/{id}`, `DELETE deleteLessonType/{id}` | `LessonTypeService.Create/Update/Delete` |
@@ -117,7 +117,7 @@ Yeni dosyalar: `Services/ConflictException.cs`, `Services/SessionRegistrationSer
 **Silme kimlikle yapılır.** Aynı adlı iki üyeden biri silinirse yalnızca seçilen `id` silinir.
 
 **Üye silme:** Üyenin ders türü seçimleri, oturum kayıtları ve aidatları da aynı transaction'da silinir
-(`PostgresStudioRepository.DeleteMember`). Yarım silme kalmaz.
+(`PostgresStudioRepository.DeleteMemberAsync`). Yarım silme kalmaz.
 
 **Bağlı kaydı olan tanım silinmez (409 Conflict):**
 | Silinmek istenen | Engelleyen durum | Kodun yeri |
@@ -147,8 +147,9 @@ servisten kaçan bir ihlal de 409 döner.
 **Doğrulama:** Boş/kısa ad, negatif tutar, yanlış tarih/saat/dönem biçimi hem DTO attribute'larıyla hem serviste
 reddedilir (400 ve açıklayıcı mesaj). Bulunamayan kayıt 404, çakışma 409, başarılı silme 204 döner.
 
-**Senkron metotlar:** Yönergede örnek olarak `DeleteMemberAsync` geçiyor. Başlangıç projesindeki tüm servis ve
-repository metotları senkron olduğu için aynı düzen korundu: `DeleteMember`.
+**Üye silme akışı (yönergedeki örnekle aynı ad):** `MembersController.Delete` → `MemberService.DeleteMemberAsync`
+→ `IStudioRepository.DeleteMemberAsync` → `PostgresStudioRepository.DeleteMemberAsync` (tek transaction, `async/await`).
+Başlangıç projesindeki diğer metotlar senkron olduğu için onlara dokunulmadı.
 
 ---
 

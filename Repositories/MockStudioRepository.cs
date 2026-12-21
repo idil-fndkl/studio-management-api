@@ -156,7 +156,7 @@ public class MockStudioRepository : IStudioRepository
         }
     }
 
-    public void DeleteMember(int id)
+    public Task DeleteMemberAsync(int id)
     {
         lock (gate)
         {
@@ -166,6 +166,7 @@ public class MockStudioRepository : IStudioRepository
             registrations.RemoveAll(x => x.MemberId == id);
             dues.RemoveAll(x => x.MemberId == id);
         }
+        return Task.CompletedTask;
     }
 
     // Üye ders kayıtları
