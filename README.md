@@ -44,6 +44,7 @@ Kalıcı veri için aşağıdaki Supabase adımlarıyla **Postgres** modunda ça
    2. `database/02_seed.sql`: örnek salon, eğitmen, üye ve oturumlar (hocanın dosyası)
    3. `database/03_proje_eklentileri.sql`: **projede eklenenler**: yeni tablo, sütun, yetki ve örnek veriler
    4. `database/04_ornek_veriler.sql` (isteğe bağlı): sunum için gerçekçi örnek veriler; 24 üye, 3 eğitmen, 3 ders türü, 1 salon, son 4 ve sonraki 2 haftanın oturumları, katılımcılar ve 6 aylık aidat geçmişi. Tekrar çalıştırılırsa kayıt eklemez.
+   5. `database/05_turkce_gorunumler.sql` (isteğe bağlı): Supabase Table Editor'de verileri Türkçe adlarla görmek için ayrı `turkce` şemasında görünümler (uyeler, egitmenler, salonlar, ders_turleri, oturumlar, ders_kayitlari, oturum_katilimcilari, aidatlar). Gerçek tablolar ve API değişmez.
 2. Backend rolüne parola verin (SQL Editor'da, parolayı hiçbir dosyaya yazmayın):
    ```sql
    ALTER ROLE studio_backend PASSWORD 'güçlü-bir-parola';
@@ -109,7 +110,7 @@ Git geçmişi hocanın commit'leriyle başlar. Sonraki commit'ler bu projede ekl
 
 Yeni dosyalar: `Services/ConflictException.cs`, `Services/SessionRegistrationService.cs`, `Services/ReportService.cs`,
 `Controllers/ReportsController.cs`, `Models/SessionRegistration.cs`, `Models/CollectionTotals.cs`, `DTOs/ReportDtos.cs`,
-`database/03_proje_eklentileri.sql`, `database/04_ornek_veriler.sql`, `StudioManagement.slnx`.
+`database/03_proje_eklentileri.sql`, `database/04_ornek_veriler.sql`, `database/05_turkce_gorunumler.sql`, `StudioManagement.slnx`.
 
 ---
 
