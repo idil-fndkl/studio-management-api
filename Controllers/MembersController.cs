@@ -10,7 +10,8 @@ namespace StudioManagement.Controllers;
 public class MembersController(
     MemberService members,
     MemberLessonService lessons,
-    MembershipFeeService fees) : ControllerBase
+    MembershipFeeService fees,
+    SessionRegistrationService registrations) : ControllerBase
 {
     [HttpGet("getMembers")]
     public ActionResult<IReadOnlyList<MemberDto>> GetMembers()
@@ -38,6 +39,14 @@ public class MembersController(
         return Ok(members.Update(id, request));
     }
 
+    [HttpDelete("deleteMember/{id:int}")]
+    public async Task<IActionResult> Delete(int id)
+    {
+        // Silme başarılıysa gövdesiz 204 No Content döner; üye yoksa servis 404 üretir.
+        await members.DeleteMemberAsync(id);
+        return NoContent();
+    }
+
     [HttpGet("getMemberLessons/{id:int}")]
     public ActionResult<MemberLessonsDto> GetLessons(int id)
     {
@@ -50,6 +59,9 @@ public class MembersController(
         return Ok(lessons.UpdateLessons(id, request));
     }
 
+    [HttpGet("getMemberSessions/{id:int}")]
+    public ActionResult<IReadOnlyList<SessionDto>> GetSessions(int id) => Ok(registrations.GetMemberSessions(id));
+
     [HttpGet("getMemberMonthlyFee/{id:int}")]
     public ActionResult<MonthlyFeeDto> GetMonthlyFee(int id)
     {
@@ -60,6 +72,16 @@ public class MembersController(
     public ActionResult<MonthlyFeeDto> UpdateMonthlyFee(int id, MonthlyFeeRequest request)
     {
         return Ok(fees.UpdateMonthlyFee(id, request));
+    }
+
+    [HttpGet("getMemberDues/{id:int}")]
+    public ActionResult<IReadOnlyList<MembershipDueDto>> GetDues(int id) => Ok(fees.GetDues(id));
+
+    [HttpDelete("deleteMemberDue/{id:int}/{period}")]
+    public IActionResult DeleteDue(int id, string period)
+    {
+        fees.DeleteDue(id, period);
+        return NoContent();
     }
 
     [HttpGet("getMemberDue/{id:int}/{period}")]

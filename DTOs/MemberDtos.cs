@@ -20,7 +20,8 @@ public record MembershipDueDto(
     decimal Amount,
     bool IsPaid,
     bool IsRecorded,
-    string Currency);
+    string Currency,
+    DateTimeOffset? PaidAt = null);
 
 public class MemberRequest
 {

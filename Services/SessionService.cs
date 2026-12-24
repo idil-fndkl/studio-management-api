@@ -17,13 +17,19 @@ public class SessionService(IStudioRepository repository, StudioClock clock)
             .ToArray();
     }
 
-    public IReadOnlyList<SessionDto> GetSessions(DateOnly? date, int? roomId)
+    public IReadOnlyList<SessionDto> GetSessions(DateOnly? date, int? roomId, DateOnly? from = null, DateOnly? to = null)
     {
+        // Tarih aralığı (haftalık takvim): en fazla 62 gün, başlangıç bitişten sonra olamaz.
+        if (from.HasValue != to.HasValue)
+            throw new ValidationException("Tarih aralığı için from ve to birlikte gönderilmelidir.");
+        if (from > to) throw new ValidationException("Başlangıç tarihi bitiş tarihinden sonra olamaz.");
+        if (from.HasValue && to!.Value.DayNumber - from.Value.DayNumber > 62)
+            throw new ValidationException("Tarih aralığı en fazla 62 gün olabilir.");
         if (roomId.HasValue && roomId <= 0)
             throw new ValidationException("Salon kimliği pozitif olmalıdır.");
         if (roomId.HasValue && !repository.GetRooms().Any(x => x.Id == roomId))
             throw new KeyNotFoundException("Salon bulunamadı.");
-        return repository.GetSessions(date, roomId).Select(ToDto).ToArray();
+        return repository.GetSessions(date, roomId, from, to).Select(ToDto).ToArray();
     }
 
     public SessionDto GetById(int id) => ToDto(repository.GetSession(id)
@@ -41,6 +47,17 @@ public class SessionService(IStudioRepository repository, StudioClock clock)
         var session = ValidateAndMap(id, request);
         repository.UpdateSession(session);
         return ToDto(session);
+    }
+
+    // Oturuma kayıtlı üye varsa yanlışlıkla silinmesin diye 409 Conflict döner.
+    public void Delete(int id)
+    {
+        if (repository.GetSession(id) is null) throw new KeyNotFoundException("Oturum bulunamadı.");
+        var registered = repository.GetSessionRegistrations(sessionId: id).Count;
+        if (registered > 0)
+            throw new ConflictException($"Bu oturumda {registered} kayıtlı üye var. " +
+                "Silmeden önce Katılımcılar bölümünden üye kayıtlarını kaldırın.");
+        repository.DeleteSession(id);
     }
 
     private Session ValidateAndMap(int id, SessionRequest request)
