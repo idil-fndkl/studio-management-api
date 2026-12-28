@@ -1,17 +1,185 @@
-# Studio Management API
+<div align="center">
 
-Pilates/yoga stüdyosu için yönetim paneli backend'i: üyeler, salonlar, eğitmenler, ders türleri,
-ders programı, üye–oturum kayıtları, aidatlar ve tahsilat raporları.
+# 🧘 Rota Studio API
 
-- **Teknoloji:** .NET 10 Web API (controller tabanlı), Swagger, PostgreSQL (Supabase), Npgsql
-- **Mimari:** Controller → Service → Repository. Controller isteği alır, Service iş kuralını uygular,
-  Repository veritabanı işlemini yapar.
-- **Arayüz:** [studio-management-ui](../studio-management-ui) (React + Vite). React veriyi Supabase'den
-  doğrudan değil, yalnızca bu API üzerinden alır ve değiştirir.
+**Pilates ve yoga stüdyosu yönetim panelinin backend'i**
 
-İnternet Programcılığı I ve Yazılım Mimarisi dersleri için ortak proje.
+<img alt=".NET 10" src="https://img.shields.io/badge/.NET-10-F97316?style=for-the-badge&logo=dotnet&logoColor=white">
+<img alt="PostgreSQL Supabase" src="https://img.shields.io/badge/PostgreSQL-Supabase-F43F5E?style=for-the-badge&logo=supabase&logoColor=white">
+<img alt="Swagger OpenAPI" src="https://img.shields.io/badge/Swagger-OpenAPI-401319?style=for-the-badge&logo=swagger&logoColor=white">
+
+[Arayüz projesi](https://github.com/idil-fndkl/studio-management-ui) · [Çalıştırma](#calistirma) · [Katkılarım](#katkilarim)
+
+</div>
 
 ---
+
+## 📌 Proje hakkında
+
+Üyeler, salonlar, eğitmenler, ders türleri, ders programı, üye–oturum kayıtları, aidatlar ve tahsilat
+raporları için yazılmış bir Web API.
+
+- **Teknoloji:** .NET 10 Web API (controller tabanlı), Swagger, PostgreSQL (Supabase), Npgsql
+- **Mimari:** Controller → Service → Repository
+- **Arayüz:** [studio-management-ui](https://github.com/idil-fndkl/studio-management-ui) (React + Vite). React veriyi Supabase'den
+  doğrudan değil, yalnızca bu API üzerinden alır ve değiştirir.
+
+Bu proje **İnternet Programcılığı I** ve **Yazılım Mimarisi** dersleri için ortak dönem projesidir.
+**Hazırlayan:** İdil Fındıklı · İzmir Tınaztepe Üniversitesi · Öğr. Gör. Gonca Köprülü
+
+### İçindekiler
+
+- [Mimari](#mimari)
+- [Veritabanı](#veritabani)
+- [API uç noktaları](#uclar)
+- [1. Çalıştırma](#calistirma)
+- [2. Supabase bağlantısı](#supabase)
+- [3. Başlangıç projesi ve katkılarım](#katkilarim)
+- [4. İş kuralları ve alınan kararlar](#kurallar)
+- [5. Swagger'da deneme örnekleri](#swagger)
+- [6. Sık takılınan yerler](#sorunlar)
+
+<a id="mimari"></a>
+
+## 🏗️ Mimari
+
+```mermaid
+flowchart LR
+    UI["React arayüzü<br/>localhost:5173"] -- "HTTP + JSON" --> C["Controller<br/>isteği alır"]
+    C --> S["Service<br/>kuralları uygular"]
+    S --> R["Repository<br/>veritabanıyla konuşur"]
+    R --> DB[("Supabase<br/>PostgreSQL")]
+```
+
+| Katman | Klasör | Görevi |
+|---|---|---|
+| **Controller** | `Controllers/` | İsteği karşılar, ilgili servise verir, sonucu HTTP koduyla döndürür |
+| **Service** | `Services/` | İş kurallarını ve doğrulamayı uygular, hesapları yapar |
+| **Repository** | `Repositories/` | Veritabanından okur, veritabanına yazar |
+| **Model** | `Models/` | Veritabanındaki kayıtların koddaki karşılığı |
+| **DTO** | `DTOs/` | Arayüz ile API arasında taşınan verinin kalıbı |
+
+**Örnek: üye silme isteğinin yolu**
+
+```mermaid
+sequenceDiagram
+    participant UI as Arayüz
+    participant C as MembersController
+    participant S as MemberService
+    participant R as PostgresStudioRepository
+    participant DB as Supabase
+    UI->>C: DELETE deleteMember/id
+    C->>S: DeleteMemberAsync(id)
+    S->>R: Üye var mı?
+    R-->>S: Üye kaydı (yoksa 404)
+    S->>R: DeleteMemberAsync(id)
+    R->>DB: Kayıtları, aidatları ve üyeyi siler (tek transaction)
+    DB-->>R: Tamamlandı
+    R-->>S: Tamamlandı
+    S-->>C: Tamamlandı
+    C-->>UI: 204 No Content
+```
+
+<a id="veritabani"></a>
+
+## 🗄️ Veritabanı
+
+Veriler Supabase'deki `studio` şemasında, birbirine bağlı **8 tabloda** kalıcı olarak saklanır.
+
+```mermaid
+erDiagram
+    ROOMS ||--o{ SESSIONS : "salon"
+    TRAINERS ||--o{ SESSIONS : "eğitmen"
+    LESSON_TYPES ||--o{ SESSIONS : "ders türü"
+    MEMBERS ||--o{ ENROLLMENTS : "ders seçer"
+    LESSON_TYPES ||--o{ ENROLLMENTS : "seçilir"
+    MEMBERS ||--o{ SESSION_REGISTRATIONS : "katılır"
+    SESSIONS ||--o{ SESSION_REGISTRATIONS : "katılımcı"
+    MEMBERS ||--o{ MEMBERSHIP_DUES : "aidat"
+    ROOMS {
+        int id PK
+        text name
+    }
+    TRAINERS {
+        int id PK
+        text name
+        numeric hourly_fee
+    }
+    LESSON_TYPES {
+        int id PK
+        text name
+    }
+    SESSIONS {
+        int id PK
+        date session_date
+        time start_time
+        int lesson_type_id FK
+        int room_id FK
+        int trainer_id FK
+    }
+    MEMBERS {
+        int id PK
+        text name
+        numeric monthly_fee
+    }
+    ENROLLMENTS {
+        int member_id PK, FK
+        int lesson_type_id PK, FK
+    }
+    SESSION_REGISTRATIONS {
+        int session_id PK, FK
+        int member_id PK, FK
+        timestamptz registered_at
+    }
+    MEMBERSHIP_DUES {
+        int member_id PK, FK
+        text period PK
+        numeric amount
+        boolean is_paid
+        timestamptz paid_at
+    }
+```
+
+| Tablo | İçinde ne var? |
+|---|---|
+| `rooms` | Salonlar |
+| `trainers` | Eğitmenler ve saatlik ücretleri |
+| `lesson_types` | Ders türleri |
+| `sessions` | Oturumlar: hangi gün, saat kaçta, hangi salonda, hangi eğitmenle |
+| `members` | Üyeler ve aylık aidat tutarları |
+| `enrollments` | Üyelerin seçtiği ders türleri |
+| `session_registrations` | Oturumların katılımcıları *(projede eklendi)* |
+| `membership_dues` | Aylık aidatlar, ödendi bilgisi ve ödeme tarihi |
+
+<a id="uclar"></a>
+
+## 🔌 API uç noktaları
+
+| Bölüm | Adres | Yapılan işlemler |
+|---|---|---|
+| Dashboard | `/api/dashboard` | Genel bakış sayıları |
+| Members | `/api/members` | Üye ekleme, listeleme, güncelleme, silme; üyenin dersleri, oturumları ve aidatları |
+| Sessions | `/api/sessions` | Oturum ekleme, listeleme, güncelleme, silme; katılımcılar; haftalık takvim |
+| Rooms | `/api/rooms` | Salon ekleme, listeleme, güncelleme, silme |
+| Trainers | `/api/trainers` | Eğitmen ekleme, listeleme, güncelleme, silme; saatlik ücret |
+| Lesson Types | `/api/lesson-types` | Ders türü ekleme, listeleme, güncelleme, silme |
+| Reports | `/api/reports` | Haftalık ve aylık tahsilat, bekleyen aidatlar |
+
+**HTTP durum kodları**
+
+| Kod | Anlamı | Ne zaman döner? |
+|---|---|---|
+| ✅ `200` | Başarılı | Okuma ve güncelleme |
+| ✅ `201` | Oluşturuldu | Yeni üye, salon, eğitmen, ders türü veya oturum ekleme |
+| ✅ `204` | Başarılı, geri veri yok | Silme |
+| ⚠️ `400` | Hatalı bilgi | Boş ad, eksi tutar, yanlış tarih |
+| ⚠️ `404` | Bulunamadı | Olmayan bir kayıt istendiğinde |
+| ⚠️ `409` | Çakışma | Oturumu olan salonu silmek gibi |
+| ❌ `503` | Veritabanına ulaşılamadı | Bağlantı sorunu |
+
+---
+
+<a id="calistirma"></a>
 
 ## 1. Çalıştırma
 
@@ -36,6 +204,8 @@ dotnet run --no-build --launch-profile http
 
 Varsayılan **Memory** modunda veriler bellekte tutulur ve API yeniden başlayınca sıfırlanır.
 Kalıcı veri için aşağıdaki Supabase adımlarıyla **Postgres** modunda çalıştırın.
+
+<a id="supabase"></a>
 
 ## 2. Supabase bağlantısı
 
@@ -70,6 +240,8 @@ Kalıcı veri için aşağıdaki Supabase adımlarıyla **Postgres** modunda ça
 > Bağlantı dizesi, parola veya Supabase anahtarı `appsettings.json`, README ya da GitHub'a konmaz.
 
 ---
+
+<a id="katkilarim"></a>
 
 ## 3. Başlangıç projesi ve katkılarım
 
@@ -114,6 +286,8 @@ Yeni dosyalar: `Services/ConflictException.cs`, `Services/SessionRegistrationSer
 
 ---
 
+<a id="kurallar"></a>
+
 ## 4. İş kuralları ve alınan kararlar
 
 **Silme kimlikle yapılır.** Aynı adlı iki üyeden biri silinirse yalnızca seçilen `id` silinir.
@@ -155,6 +329,8 @@ Başlangıç projesindeki diğer metotlar senkron olduğu için onlara dokunulma
 
 ---
 
+<a id="swagger"></a>
+
 ## 5. Swagger'da deneme örnekleri
 
 | İşlem | Gövde / adres | Beklenen |
@@ -169,9 +345,19 @@ Başlangıç projesindeki diğer metotlar senkron olduğu için onlara dokunulma
 | Hatalı aidatı sil | `DELETE /api/members/deleteMemberDue/2/2026-12` | 204 |
 | Rapor | `GET /api/reports/getCollectionSummary` | hafta/ay tahsilat, bekleyen |
 
+<a id="sorunlar"></a>
+
 ## 6. Sık takılınan yerler
 - `dotnet` bulunamıyor: runtime değil **SDK 10** kurun, terminali yeniden açın.
 - 5050 kullanımda: açık kalan API'yi durdurun.
 - Swagger 404: `http` profiliyle (Development) çalıştırın.
 - React'te ağ hatası: API açık mı, CORS'ta `http://localhost:5173` var mı (`appsettings.json`)?
-- Postgres modunda "şema doğrulanamadı": üç SQL dosyasının da sırayla çalıştığını ve bağlantı bilgisini kontrol edin.
+- Postgres modunda "şema doğrulanamadı": ilk üç SQL dosyasının (01, 02, 03) sırayla çalıştığını ve bağlantı bilgisini kontrol edin.
+
+---
+
+<div align="center">
+
+**Rota Studio** · [Backend](https://github.com/idil-fndkl/studio-management-api) · [Arayüz](https://github.com/idil-fndkl/studio-management-ui)
+
+</div>
